@@ -1,0 +1,2 @@
+<?php
+declare(strict_types=1);require __DIR__.'/includes/bootstrap.php';unset($_SESSION['customer_id'],$_SESSION['customer_email'],$_SESSION['customer_name']);session_regenerate_id(true);header('Location: customer_login.php',true,303);exit;

@@ -1,0 +1,11 @@
+<?php
+declare(strict_types=1);require __DIR__.'/includes/bootstrap.php';
+$token=(string)($_GET['token']??$_POST['token']??'');$error='';$invite=null;
+if(preg_match('/^[a-f0-9]{64}$/',$token)){$q=db()->prepare('SELECT * FROM customer_invites WHERE token_hash=? AND used_at IS NULL AND expires_at>?');$q->execute([hash('sha256',$token),date('Y-m-d H:i:s')]);$invite=$q->fetch();}
+if(!$invite){http_response_code(410);$error='招待リンクが無効または期限切れです。事務所へ再発行をご依頼ください。';}
+elseif($_SERVER['REQUEST_METHOD']==='POST'){verify_csrf();$pw=(string)($_POST['password']??'');$confirm=(string)($_POST['confirm']??'');
+ if(strlen($pw)<14||strlen($pw)>200)$error='パスワードは14～200文字で設定してください。';
+ elseif(!hash_equals($pw,$confirm))$error='確認用パスワードが一致しません。';
+ else{try{$pdo=db();$pdo->beginTransaction();$q=$pdo->prepare('INSERT INTO customer_accounts(email,name,password_hash,created_at) VALUES(?,?,?,?) ON CONFLICT(email) DO UPDATE SET name=excluded.name,password_hash=excluded.password_hash');$q->execute([$invite['email'],$invite['name'],password_hash($pw,PASSWORD_DEFAULT),date('Y-m-d H:i:s')]);$pdo->prepare('UPDATE customer_invites SET used_at=? WHERE id=?')->execute([date('Y-m-d H:i:s'),$invite['id']]);$pdo->commit();header('Location: customer_login.php?created=1',true,303);exit;}catch(Throwable $e){if(isset($pdo)&&$pdo->inTransaction())$pdo->rollBack();$error='登録処理に失敗しました。事務所へお問い合わせください。';}}
+}
+?><!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>顧客アカウント設定</title><link rel="stylesheet" href="assets/css/style.css"></head><body><main class="section"><div class="container content-narrow"><div class="form-card"><h1>顧客マイページ登録</h1><?php if($error):?><p class="form-message error"><?=h($error)?></p><?php endif;?><?php if($invite):?><p><?=h($invite['name'])?> 様（<?=h($invite['email'])?>）</p><form method="post"><?php csrf_field();?><input type="hidden" name="token" value="<?=h($token)?>"><label>パスワード（14文字以上）<input type="password" name="password" minlength="14" maxlength="200" required autocomplete="new-password"></label><label>パスワード確認<input type="password" name="confirm" minlength="14" maxlength="200" required autocomplete="new-password"></label><button class="button button-primary">登録する</button></form><?php endif;?></div></div></main></body></html>

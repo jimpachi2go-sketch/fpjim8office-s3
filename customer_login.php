@@ -1,0 +1,7 @@
+<?php
+declare(strict_types=1);require __DIR__.'/includes/bootstrap.php';$error='';
+if($_SERVER['REQUEST_METHOD']==='POST'){verify_csrf();$email=trim((string)($_POST['email']??''));$pw=(string)($_POST['password']??'');$q=db()->prepare('SELECT * FROM customer_accounts WHERE email=?');$q->execute([$email]);$u=$q->fetch();
+ if($u&&password_verify($pw,$u['password_hash'])){session_regenerate_id(true);$_SESSION['customer_id']=(int)$u['id'];$_SESSION['customer_email']=$u['email'];$_SESSION['customer_name']=$u['name'];db()->prepare('UPDATE customer_accounts SET last_login=? WHERE id=?')->execute([date('Y-m-d H:i:s'),$u['id']]);header('Location: customer_portal.php',true,303);exit;}
+ $error='メールアドレスまたはパスワードを確認してください。';
+}
+?><!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>顧客ログイン</title><link rel="stylesheet" href="assets/css/style.css"></head><body><main class="section"><div class="container content-narrow"><div class="form-card"><h1>顧客マイページ ログイン</h1><?php if(isset($_GET['created'])):?><p class="form-message success">登録しました。ログインしてください。</p><?php endif;?><?php if($error):?><p class="form-message error"><?=h($error)?></p><?php endif;?><form method="post"><?php csrf_field();?><label>メールアドレス<input type="email" name="email" required autocomplete="username"></label><label>パスワード<input type="password" name="password" required autocomplete="current-password"></label><button class="button button-primary">ログイン</button></form></div></div></main></body></html>
